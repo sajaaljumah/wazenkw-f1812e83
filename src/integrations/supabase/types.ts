@@ -1070,9 +1070,17 @@ export type Database = {
       calculate_age: { Args: { dob: string }; Returns: number }
       can_fund_child: { Args: { _child_user_id: string }; Returns: boolean }
       can_monitor_child: { Args: { _child: string }; Returns: boolean }
+      delete_current_user: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       has_premium_access: { Args: { _user_id: string }; Returns: boolean }
       is_guardian_of: {
         Args: { _child: string; _parent: string }
+        Returns: boolean
+      }
+      purge_deleted_user_by_email: {
+        Args: { target_email: string }
         Returns: boolean
       }
       wazen_add_managed_child_transaction: {

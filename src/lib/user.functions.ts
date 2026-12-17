@@ -331,21 +331,30 @@ export const deleteMyAccountFn = createServerFn({ method: "POST" })
       console.warn("Supabase auth updateUser metadata notice:", authErr);
     }
 
-    // 4. Attempt to delete from Supabase Auth via RPC if available
+    // 4. Permanently remove the auth user (cascades to every remaining row) so the email is free again.
+    let removed = false;
     try {
-      await (context.supabase.rpc as any)("delete_current_user");
+      const { error: rpcError } = await context.supabase.rpc("delete_current_user");
+      if (rpcError) console.warn("delete_current_user failed:", rpcError.message);
+      else removed = true;
     } catch (rpcErr) {
-      console.warn("RPC delete_current_user notice:", rpcErr);
+      console.warn("delete_current_user failed:", rpcErr);
     }
 
-    // 5. Delete from Supabase Auth if admin key is present
-    if (process.env["SUPABASE_SERVICE_ROLE_KEY"]) {
+    // 5. Fallback: admin delete when the private server key is present
+    if (!removed && process.env["SUPABASE_SERVICE_ROLE_KEY"]) {
       try {
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-        await supabaseAdmin.auth.admin.deleteUser(context.userId);
+        const { error: adminError } = await supabaseAdmin.auth.admin.deleteUser(context.userId);
+        if (adminError) console.warn("Supabase admin auth delete error:", adminError.message);
+        else removed = true;
       } catch (err) {
         console.warn("Supabase admin auth delete error:", err);
       }
+    }
+
+    if (!removed) {
+      return { success: false, message: "Account could not be fully deleted. Please try again." };
     }
 
     return { success: true };

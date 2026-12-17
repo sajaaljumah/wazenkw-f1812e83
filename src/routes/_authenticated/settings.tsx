@@ -368,6 +368,13 @@ function SettingsPage() {
           await signOut();
         } catch {}
         window.location.href = "/auth";
+      } else {
+        setDeleteBusy(false);
+        toast.error(
+          isArabic
+            ? "تعذّر حذف الحساب بالكامل. حاول مرة أخرى."
+            : "Your account could not be fully deleted. Please try again.",
+        );
       }
     } catch (err: unknown) {
       setDeleteBusy(false);
