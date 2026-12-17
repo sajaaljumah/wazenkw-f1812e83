@@ -15,3 +15,7 @@
 - [x] Make the live scroll reveal visibly perceptible across existing sections
 - [x] Blend the dashboard greeting area into the page background without a separate rectangle
 - [x] Blend the dusty-red brand wash into every authenticated page background
+
+## Current checks
+- [x] Inspect GitHub, Render, and Vercel hosting compatibility without deploying
+- [x] Diagnose AI chat access: the current mother's family Premium expired; verified Free badge and hidden chat in preview. Provider replies were not exercised because access is blocked.
