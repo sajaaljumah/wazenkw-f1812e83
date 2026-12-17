@@ -22,6 +22,7 @@ export type Database = {
           unit_value: number
           valued_on: string
         }
+        ComputedFields: never
         Insert: {
           asset_id: string
           created_at?: string
@@ -67,6 +68,7 @@ export type Database = {
           user_id: string
           zakat_treatment: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           currency?: string
@@ -119,6 +121,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           amount: number
           created_at?: string
@@ -145,6 +148,7 @@ export type Database = {
           id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -168,6 +172,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           family_id: string
@@ -211,17 +216,18 @@ export type Database = {
           created_at: string
           id: string
           parent_user_id: string
-          permissions: Json
+          permissions: NonNullable<Json>
           relationship_type: string
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           child_user_id: string
           created_at?: string
           id?: string
           parent_user_id: string
-          permissions?: Json
+          permissions?: NonNullable<Json>
           relationship_type?: string
           status?: string
           updated_at?: string
@@ -231,7 +237,7 @@ export type Database = {
           created_at?: string
           id?: string
           parent_user_id?: string
-          permissions?: Json
+          permissions?: NonNullable<Json>
           relationship_type?: string
           status?: string
           updated_at?: string
@@ -258,7 +264,7 @@ export type Database = {
           created_at: string
           doc_type: string
           error_message: string | null
-          extracted: Json
+          extracted: NonNullable<Json>
           extraction_source: string
           file_name: string | null
           file_path: string | null
@@ -272,11 +278,12 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           doc_type?: string
           error_message?: string | null
-          extracted?: Json
+          extracted?: NonNullable<Json>
           extraction_source?: string
           file_name?: string | null
           file_path?: string | null
@@ -294,7 +301,7 @@ export type Database = {
           created_at?: string
           doc_type?: string
           error_message?: string | null
-          extracted?: Json
+          extracted?: NonNullable<Json>
           extraction_source?: string
           file_name?: string | null
           file_path?: string | null
@@ -337,6 +344,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           currency?: string
@@ -375,6 +383,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           challenge_key: string
           completed_on?: string | null
@@ -413,6 +422,7 @@ export type Database = {
           user_id: string
           xp: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           current_streak?: number
@@ -450,6 +460,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           activity_key: string
           activity_type: string
@@ -494,6 +505,7 @@ export type Database = {
           price_per_gram: number
           source: string
         }
+        ComputedFields: never
         Insert: {
           as_of?: string
           created_at?: string
@@ -530,6 +542,7 @@ export type Database = {
           theme: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           account_type?: Database["public"]["Enums"]["account_type"]
           avatar_url?: string | null
@@ -581,6 +594,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           amount: number
@@ -635,6 +649,7 @@ export type Database = {
           subscription_type: Database["public"]["Enums"]["subscription_type"]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           additional_child_amount?: number
@@ -693,6 +708,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           additional_child_count?: number
           billing_period?: Database["public"]["Enums"]["billing_period"]
@@ -780,6 +796,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           amount: number
           beneficiary_user_id?: string | null
@@ -849,6 +866,7 @@ export type Database = {
           user_id: string
           value_kwd: number
         }
+        ComputedFields: never
         Insert: {
           asset_id?: string | null
           asset_type: string
@@ -887,7 +905,7 @@ export type Database = {
       }
       zakat_calculations: {
         Row: {
-          breakdown: Json
+          breakdown: NonNullable<Json>
           calculation_date: string
           created_at: string
           deductions_kwd: number
@@ -901,8 +919,9 @@ export type Database = {
           zakat_rate: number
           zakatable_amount_kwd: number
         }
+        ComputedFields: never
         Insert: {
-          breakdown?: Json
+          breakdown?: NonNullable<Json>
           calculation_date?: string
           created_at?: string
           deductions_kwd?: number
@@ -917,7 +936,7 @@ export type Database = {
           zakatable_amount_kwd?: number
         }
         Update: {
-          breakdown?: Json
+          breakdown?: NonNullable<Json>
           calculation_date?: string
           created_at?: string
           deductions_kwd?: number
@@ -948,6 +967,7 @@ export type Database = {
           transaction_id: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           amount_kwd: number
           calculation_id?: string | null
@@ -1009,6 +1029,7 @@ export type Database = {
           zakat_due_date: string | null
           zakat_start_date: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           current_nisab_kwd?: number | null
