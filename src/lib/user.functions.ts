@@ -2,90 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { isDemoAccount } from "@/lib/demo-accounts";
 import { calculateAge, firstNameOf } from "@/lib/wazen";
-
-/**
- * Permanently purges a specific user by email from Supabase Auth and all database tables.
- * Used for administrative cleanup of erroneously created test accounts.
- */
-export async function purgeUserByEmail(targetEmail: string) {
-  if (!targetEmail || isDemoAccount(targetEmail)) {
-    return { success: false, message: "Cannot purge demo accounts" };
-  }
-  const cleanEmail = targetEmail.trim().toLowerCase();
-
-  // 1. Attempt RPC purge_deleted_user_by_email
-  try {
-    const { createClient } = await import("@supabase/supabase-js");
-    const supabaseUrl = process.env["SUPABASE_URL"] || process.env["VITE_SUPABASE_URL"] || "https://pdgdqlqjwvwbgrgziuvt.supabase.co";
-    const supabaseKey = process.env["SUPABASE_PUBLISHABLE_KEY"] || process.env["VITE_SUPABASE_PUBLISHABLE_KEY"] || "sb_publishable_wsia1nTheJe6eXdXmxSFkw_VTt1FP_j";
-    const authClient = createClient(supabaseUrl, supabaseKey);
-    await (authClient.rpc as any)("purge_deleted_user_by_email", { target_email: cleanEmail });
-  } catch (rpcErr) {
-    console.warn("[Auto-Purge] RPC purge notice:", rpcErr);
-  }
-
-  // 2. If Supabase admin client is available
-  if (process.env["SUPABASE_SERVICE_ROLE_KEY"]) {
-    try {
-      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const { data: usersData, error: listError } = await supabaseAdmin.auth.admin.listUsers();
-      if (!listError && usersData?.users) {
-        const found = usersData.users.find(
-          (u) => u.email?.toLowerCase() === cleanEmail,
-        );
-        if (found) {
-          const userId = found.id;
-          await Promise.allSettled([
-            (supabaseAdmin.from("documents" as any)).delete().eq("user_id", userId),
-            supabaseAdmin.from("transactions").delete().eq("user_id", userId),
-            supabaseAdmin.from("goals").delete().eq("user_id", userId),
-            supabaseAdmin.from("budgets").delete().eq("user_id", userId),
-            supabaseAdmin.from("recurring_items").delete().eq("user_id", userId),
-            supabaseAdmin.from("zakat_payments").delete().eq("user_id", userId),
-            supabaseAdmin.from("zakat_calculations").delete().eq("user_id", userId),
-            supabaseAdmin.from("assets").delete().eq("user_id", userId),
-            supabaseAdmin.from("family_relationships").delete().or(`child_user_id.eq.${userId},parent_user_id.eq.${userId}`),
-            supabaseAdmin.from("family_members").delete().eq("user_id", userId),
-            supabaseAdmin.from("subscriptions").delete().eq("user_id", userId),
-            supabaseAdmin.from("profiles").delete().eq("id", userId),
-          ]);
-          await supabaseAdmin.auth.admin.deleteUser(userId);
-          console.log(`[Auto-Purge] Deleted user ${userId} (${cleanEmail}) from Supabase Auth & DB.`);
-        }
-      }
-    } catch (adminErr) {
-      console.warn("[Auto-Purge] Supabase admin error:", adminErr);
-    }
-  }
-
-  // 3. Also wipe from MongoDB
-  try {
-    const { getDatabase, isMongoConfigured } = await import("@/lib/mongodb.server");
-    if (isMongoConfigured()) {
-      const db = await getDatabase();
-      const profile = await db.collection("profiles").findOne({ email: cleanEmail });
-          const userId = (profile?.["user_id"] || profile?._id) as string | undefined;
-      if (userId) {
-        await Promise.allSettled([
-          db.collection("profiles").deleteOne({ _id: userId as any }),
-          db.collection("subscriptions").deleteOne({ $or: [{ user_id: userId }, { _id: userId as any }] }),
-          db.collection("documents").deleteMany({ user_id: userId }),
-          db.collection("transactions").deleteMany({ user_id: userId }),
-          db.collection("family_relationships").deleteMany({ $or: [{ child_user_id: userId }, { parent_user_id: userId }] }),
-        ]);
-      }
-      await db.collection("deleted_accounts").deleteMany({ email: cleanEmail });
-    }
-  } catch (mongoErr) {
-    console.warn("[Auto-Purge] MongoDB error:", mongoErr);
-  }
-
-  DELETED_EMAILS_SET.delete(cleanEmail);
-  return { success: true };
-}
-
-// Known deleted accounts cache (persists across server function calls in memory)
-const DELETED_EMAILS_SET = new Set<string>();
+import { deleteAccountAtomically } from "./account-deletion";
 
 const DELETED_USER_IDS_SET = new Set<string>([
   "d03b6caf-3271-4cee-9b11-56e2d9337b6c",
@@ -150,38 +67,13 @@ export const prepareEmailForSignUpFn = createServerFn({ method: "POST" })
       return { success: false };
     }
 
-    // 1. Remove from in-memory deleted set
-    DELETED_EMAILS_SET.delete(cleanEmail);
-
-    // 2. Clear from MongoDB deleted_accounts
-    try {
-      const { getDatabase, isMongoConfigured } = await import("@/lib/mongodb.server");
-      if (isMongoConfigured()) {
-        const db = await getDatabase();
-        await db.collection("deleted_accounts").deleteMany({ email: cleanEmail });
-      }
-    } catch {}
-
-    // 3. Purge marked-deleted account in Supabase Auth if any
-    try {
-      const { createClient } = await import("@supabase/supabase-js");
-      const supabaseUrl = process.env["SUPABASE_URL"] || process.env["VITE_SUPABASE_URL"] || "https://pdgdqlqjwvwbgrgziuvt.supabase.co";
-      const supabaseKey = process.env["SUPABASE_PUBLISHABLE_KEY"] || process.env["VITE_SUPABASE_PUBLISHABLE_KEY"] || "sb_publishable_wsia1nTheJe6eXdXmxSFkw_VTt1FP_j";
-      const client = createClient(supabaseUrl, supabaseKey);
-      await (client.rpc as any)("purge_deleted_user_by_email", { target_email: cleanEmail });
-    } catch {}
-
-    if (process.env["SUPABASE_SERVICE_ROLE_KEY"]) {
-      try {
-        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-        const { data: usersData } = await supabaseAdmin.auth.admin.listUsers();
-        const existing = usersData?.users.find((u) => u.email?.toLowerCase() === cleanEmail);
-        if (existing && (existing.user_metadata?.["is_deleted"] || existing.user_metadata?.["account_status"] === "deleted")) {
-          await supabaseAdmin.from("profiles").delete().eq("id", existing.id);
-          await supabaseAdmin.auth.admin.deleteUser(existing.id);
-        }
-      } catch {}
-    }
+    const { createClient } = await import("@supabase/supabase-js");
+    const supabaseUrl = process.env["SUPABASE_URL"] || process.env["VITE_SUPABASE_URL"] || "https://pdgdqlqjwvwbgrgziuvt.supabase.co";
+    const supabaseKey = process.env["SUPABASE_PUBLISHABLE_KEY"] || process.env["VITE_SUPABASE_PUBLISHABLE_KEY"] || "sb_publishable_wsia1nTheJe6eXdXmxSFkw_VTt1FP_j";
+    const client = createClient(supabaseUrl, supabaseKey, { auth: { persistSession: false } });
+    // This database operation removes only previously deleted identities, never active accounts.
+    const { error } = await client.rpc("purge_deleted_user_by_email", { target_email: cleanEmail });
+    if (error) throw new Error("Unable to prepare registration. Please try again.");
 
     return { success: true };
   });
@@ -193,15 +85,6 @@ export const checkAccountDeletedFn = createServerFn({ method: "POST" })
   .validator((input: { email?: string; userId?: string }) => input)
   .handler(async ({ data }) => {
     return await isAccountDeleted(data.email, data.userId);
-  });
-
-/**
- * Server function to trigger user purge explicitly.
- */
-export const purgeTargetUserFn = createServerFn({ method: "POST" })
-  .validator((email: string) => email)
-  .handler(async ({ data: targetEmail }) => {
-    return await purgeUserByEmail(targetEmail);
   });
 
 /**
@@ -260,8 +143,11 @@ export const deleteMyAccountFn = createServerFn({ method: "POST" })
       );
     }
 
-    // Add deleted user ID to in-memory blacklist immediately
-    if (context.userId) DELETED_USER_IDS_SET.add(context.userId);
+    // The database checks ownership, demos and guardian protection, then cascades atomically.
+    // Never pre-delete rows or mark the identity deleted: a failed operation must leave it usable.
+    const result = await deleteAccountAtomically(() => context.supabase.rpc("delete_current_user"));
+    if (!result.success) return result;
+    DELETED_USER_IDS_SET.add(context.userId);
 
     // 1. Delete and record in MongoDB Atlas
     try {
@@ -294,67 +180,6 @@ export const deleteMyAccountFn = createServerFn({ method: "POST" })
       }
     } catch (err) {
       console.warn("MongoDB deletion error:", err);
-    }
-
-    // 2. Delete all records from Supabase tables
-    try {
-      await Promise.allSettled([
-        (context.supabase.from("documents" as any)).delete().eq("user_id", context.userId),
-        context.supabase.from("transactions").delete().eq("user_id", context.userId),
-        context.supabase.from("goals").delete().eq("user_id", context.userId),
-        context.supabase.from("budgets").delete().eq("user_id", context.userId),
-        context.supabase.from("recurring_items").delete().eq("user_id", context.userId),
-        context.supabase.from("zakat_payments").delete().eq("user_id", context.userId),
-        context.supabase.from("zakat_calculations").delete().eq("user_id", context.userId),
-        context.supabase.from("assets").delete().eq("user_id", context.userId),
-        context.supabase.from("family_relationships").delete().or(`child_user_id.eq.${context.userId},parent_user_id.eq.${context.userId}`),
-        context.supabase.from("family_members").delete().eq("user_id", context.userId),
-        context.supabase.from("subscriptions").delete().eq("user_id", context.userId),
-        context.supabase.from("profiles").delete().eq("id", context.userId),
-      ]);
-    } catch (err) {
-      console.warn("Supabase record deletion error:", err);
-    }
-
-    // 3. Mark user_metadata as permanently deleted in Supabase Auth
-    // NOTE: Only update 'data' (user_metadata) — never pass password or email so Supabase Auth does not require current password
-    try {
-      await context.supabase.auth.updateUser({
-        data: {
-          is_deleted: true,
-          account_status: "deleted",
-          deleted_at: new Date().toISOString(),
-          original_email: email,
-        },
-      });
-    } catch (authErr) {
-      console.warn("Supabase auth updateUser metadata notice:", authErr);
-    }
-
-    // 4. Permanently remove the auth user (cascades to every remaining row) so the email is free again.
-    let removed = false;
-    try {
-      const { error: rpcError } = await context.supabase.rpc("delete_current_user");
-      if (rpcError) console.warn("delete_current_user failed:", rpcError.message);
-      else removed = true;
-    } catch (rpcErr) {
-      console.warn("delete_current_user failed:", rpcErr);
-    }
-
-    // 5. Fallback: admin delete when the private server key is present
-    if (!removed && process.env["SUPABASE_SERVICE_ROLE_KEY"]) {
-      try {
-        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-        const { error: adminError } = await supabaseAdmin.auth.admin.deleteUser(context.userId);
-        if (adminError) console.warn("Supabase admin auth delete error:", adminError.message);
-        else removed = true;
-      } catch (err) {
-        console.warn("Supabase admin auth delete error:", err);
-      }
-    }
-
-    if (!removed) {
-      return { success: false, message: "Account could not be fully deleted. Please try again." };
     }
 
     return { success: true };

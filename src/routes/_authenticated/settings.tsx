@@ -333,28 +333,9 @@ function SettingsPage() {
     }
     setDeleteBusy(true);
     try {
-      // 1. Permanently mark account as deleted in Supabase Auth user_metadata
-      // NOTE: We update data (raw_user_meta_data) only — no email/password passed so Supabase does not fail with current_password required.
-      try {
-        await supabase.auth.updateUser({
-          data: {
-            is_deleted: true,
-            account_status: "deleted",
-            deleted_at: new Date().toISOString(),
-            original_email: user?.email?.toLowerCase(),
-          },
-        });
-      } catch (authErr) {
-        console.warn("Credential metadata update notice:", authErr);
-      }
-
-      // 2. Wipe all application records from MongoDB & Supabase server-side
+      // Only report success after the server has removed the sign-in identity.
       const res = await deleteAccount({ data: undefined });
 
-      // 3. Purge user from auth.users via RPC
-      try {
-        await (supabase.rpc as any)("delete_current_user");
-      } catch {}
       if (res?.success) {
         toast.success(
           isArabic ? "تم حذف حسابك نهائياً" : "Your account has been deleted permanently",
